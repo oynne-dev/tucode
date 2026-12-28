@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tucode</title>
+<meta name="claude:search" content="Tucode é um protótipo de app para aprender programação, no estilo de lições curtas com livro interativo. Tem trilhas de várias linguagens, exercícios, vidas e XP, com um tucano como mascote.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&family=Nunito+Sans:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+/* uma coluna de celular: trilhas, capítulo, exercício */
+:root{--bg:#F3FAF8;--card:#FFFFFF;--fg:#14231F;--mudo:#4F665F;--linha:#CFE3DD;--verde:#0E7C66;--sobre:#FFFFFF;--amarelo:#FFC928;--ok:#D8F5E3;--erro:#FFE0DC;--codigo:#111A24;--codtxt:#E8F1F0;
+--titulo:"Poppins",system-ui,sans-serif;--texto:"Nunito Sans",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0D1715;--card:#152421;--fg:#E6F2EE;--mudo:#9DB8B0;--linha:#27423B;--verde:#35C4A2;--sobre:#06211B;--ok:#163D2A;--erro:#45211F;--codigo:#070D12;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0D1715;--card:#152421;--fg:#E6F2EE;--mudo:#9DB8B0;--linha:#27423B;--verde:#35C4A2;--sobre:#06211B;--ok:#163D2A;--erro:#45211F;--codigo:#070D12;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 var(--texto)}
+.app{max-width:34rem;margin:0 auto;padding-block:16px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+header img{width:44px;height:44px}
+header b{font:700 22px var(--titulo);flex:1}
+.stat{background:var(--card);border:1px solid var(--linha);border-radius:99px;padding:4px 12px;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
+h1,h2{font-family:var(--titulo);line-height:1.25;margin:0 0 8px;text-wrap:balance}
+h1{font-size:26px}h2{font-size:20px}
+p{margin:0 0 14px}
+.mudo{color:var(--mudo)}
+.grade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+button{font:700 16px var(--texto);color:var(--fg);cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--amarelo);outline-offset:2px}
+.trilha{background:var(--card);border:2px solid var(--linha);border-bottom-width:5px;border-radius:16px;padding:14px;text-align:left;display:flex;flex-direction:column;gap:8px}
+.sigla{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#fff;font:700 16px var(--mono)}
+.trilha small{color:var(--mudo);font-weight:400}
+pre,textarea{font:14px/1.6 var(--mono);background:var(--codigo);color:var(--codtxt);border-radius:12px;padding:14px;margin:0 0 14px;overflow-x:auto;white-space:pre}
+textarea{width:100%;border:0;resize:vertical}
+iframe{width:100%;height:170px;border:2px solid var(--linha);border-radius:12px;background:#fff;margin:10px 0 14px}
+.principal{width:100%;background:var(--verde);color:var(--sobre);border:0;border-radius:14px;padding:14px;margin-top:8px}
+.principal:disabled{opacity:.45;cursor:default}
+.secundario{background:var(--card);border:2px solid var(--linha);border-radius:12px;padding:8px 14px}
+.opcao{display:block;width:100%;text-align:left;background:var(--card);border:2px solid var(--linha);border-radius:14px;padding:12px 14px;margin-bottom:10px;font-family:var(--mono);font-size:15px;overflow-wrap:anywhere}
+.opcao[aria-pressed="true"]{border-color:var(--verde);box-shadow:inset 0 0 0 2px var(--verde)}
+input{width:100%;font:16px var(--mono);padding:12px;border-radius:12px;border:2px solid var(--linha);background:var(--card);color:var(--fg)}
+.topo{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.barra{flex:1;height:14px;background:var(--linha);border-radius:99px;overflow:hidden}
+.barra i{display:block;height:100%;background:var(--amarelo);transition:width .3s}
+.aviso{border-radius:14px;padding:14px;margin-top:14px}
+.aviso.ok{background:var(--ok)}.aviso.erro{background:var(--erro)}
+.aviso p{margin:4px 0 0}
+.fim{text-align:center}.fim img{width:160px;height:160px}
+@media (prefers-reduced-motion:reduce){.barra i{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <img src="logo.svg" alt="">
+    <b>Tucode</b>
+    <span class="stat" id="xp"></span>
+    <span class="stat" id="seq"></span>
+  </header>
+  <main id="tela"></main>
+</div>
+<script src="licoes.js"></script>
+<script>
+const tela = document.getElementById("tela");
+let dados = { xp: 0, feitas: {}, dia: "", seq: 0 };
+try { Object.assign(dados, JSON.parse(localStorage.getItem("tucode")) || {}); } catch (e) {}
+
+const diaLocal = (d = new Date()) => d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+const ontem = () => { const d = new Date(); d.setDate(d.getDate() - 1); return diaLocal(d); };
+function salvar() { try { localStorage.setItem("tucode", JSON.stringify(dados)); } catch (e) {} }
+function placar() {
+  const viva = dados.dia === diaLocal() || dados.dia === ontem();
+  document.getElementById("xp").textContent = dados.xp + " XP";
+  const n = viva ? dados.seq : 0;
+  document.getElementById("seq").textContent = n + (n === 1 ? " dia" : " dias");
+}
+function el(tag, props = {}, ...filhos) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...filhos.filter(Boolean));
+  return e;
+}
+function mostrar(...itens) { tela.replaceChildren(...itens.filter(Boolean)); placar(); window.scrollTo(0, 0); }
+function embaralhar(a) {
+  const c = [...a];
+  for (let i = c.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [c[i], c[j]] = [c[j], c[i]]; }
+  return c;
+}
+
+function inicio() {
+  const grade = el("div", { className: "grade" });
+  for (const t of TRILHAS) {
+    const sigla = el("span", { className: "sigla", textContent: t.sigla });
+    sigla.style.background = t.cor;
+    const card = el("button", { className: "trilha", onclick: () => capitulo(t) },
+      sigla, el("span", { textContent: t.nome }),
+      el("small", { textContent: dados.feitas[t.id] ? "✓ Lição 1 concluída" : "Lição 1 · " + t.exercicios.length + " exercícios" }));
+    card.dataset.id = t.id;
+    grade.append(card);
+  }
+  mostrar(el("h1", { textContent: "O que você quer aprender hoje?" }),
+    el("p", { className: "mudo", textContent: "Leia um capítulo curto e pratique em seguida." }), grade);
+}
+
+function editor(t) {
+  const area = el("textarea", { id: "codigo", value: t.livro.codigo, rows: 6, spellcheck: false });
+  area.setAttribute("aria-label", "Seu código");
+  const saida = el("iframe", { title: "Resultado" });
+  saida.setAttribute("sandbox", "allow-scripts");
+  const rodar = () => {
+    const c = area.value, base = "<style>body{font:15px system-ui;color:#111;background:#fff}</style>";
+    if (t.roda === "html") saida.srcdoc = base + c;
+    else if (t.roda === "css") saida.srcdoc = base + "<style>" + c + "</style><h1>Meu site</h1><p>Um parágrafo.</p><button class='botao'>Botão</button>";
+    else saida.srcdoc = base + "<pre id='o'></pre><script>const o=document.getElementById('o');console.log=(...a)=>{o.textContent+=a.join(' ')+'\\n'};onerror=m=>{o.textContent+='Erro: '+m}<\/script><script>" + c.replace(/<\/script/gi, "<\\/script") + "<\/script>";
+  };
+  rodar();
+  return el("div", {}, area, el("button", { className: "secundario", textContent: "▶ Rodar", onclick: rodar }), saida);
+}
+
+function capitulo(t) {
+  mostrar(el("button", { className: "secundario", textContent: "← Trilhas", onclick: inicio }),
+    el("p", { className: "mudo", textContent: t.nome + " · Capítulo 1" }),
+    el("h2", { textContent: t.livro.titulo }),
+    el("p", { textContent: t.livro.texto }),
+    t.roda ? editor(t) : el("pre", { textContent: t.livro.codigo }),
+    el("button", { className: "principal", id: "praticar", textContent: "Praticar", onclick: () => licao(t) }));
+}
+
+function licao(t) {
+  const fila = [...t.exercicios];
+  let vidas = 3, certas = 0;
+  const proximo = () => {
+    if (vidas === 0) return fim(t, false);
+    if (!fila.length) return fim(t, true);
+    const ex = fila[0];
+    let escolhida = null;
+    const barra = el("i"); barra.style.width = (certas / t.exercicios.length * 100) + "%";
+    const verificar = el("button", { className: "principal", id: "verificar", textContent: "Verificar", disabled: true });
+    const corpo = el("div");
+    if (ex.tipo === "escolha") {
+      for (const o of embaralhar(ex.opcoes)) {
+        const b = el("button", { className: "opcao", textContent: o });
+        b.setAttribute("aria-pressed", "false");
+        b.onclick = () => {
+          escolhida = o; verificar.disabled = false;
+          corpo.querySelectorAll(".opcao").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+        };
+        corpo.append(b);
+      }
+    } else {
+      const campo = el("input", { id: "resposta", autocomplete: "off", autocapitalize: "off", spellcheck: false, placeholder: "O que vai no ___ ?" });
+      campo.setAttribute("aria-label", "Sua resposta");
+      campo.oninput = () => { escolhida = campo.value.trim(); verificar.disabled = !escolhida; };
+      campo.onkeydown = e => { if (e.key === "Enter" && !verificar.disabled) verificar.click(); };
+      corpo.append(campo);
+    }
+    const painel = el("div", { role: "status" });
+    verificar.onclick = () => {
+      const norm = s => t.semCaixa ? s.toLowerCase() : s;
+      const certo = ex.tipo === "escolha" ? escolhida === ex.opcoes[0] : ex.resposta.some(r => norm(r) === norm(escolhida));
+      fila.shift();
+      if (certo) certas++; else { vidas--; fila.push(ex); }
+      corpo.querySelectorAll("button,input").forEach(x => x.disabled = true);
+      verificar.remove();
+      const resposta = ex.tipo === "escolha" ? ex.opcoes[0] : ex.resposta[0];
+      painel.className = "aviso " + (certo ? "ok" : "erro");
+      painel.append(el("b", { textContent: certo ? "Boa! Acertou." : "Quase. Resposta: " + resposta }), el("p", { textContent: ex.explica }),
+        el("button", { className: "principal", id: "continuar", textContent: "Continuar", onclick: proximo }));
+    };
+    mostrar(el("div", { className: "topo" },
+        el("button", { className: "secundario", textContent: "✕", ariaLabel: "Sair da lição", onclick: inicio }),
+        el("div", { className: "barra" }, barra),
+        el("span", { className: "stat", textContent: "♥ " + vidas })),
+      el("h2", { textContent: ex.pergunta }),
+      ex.codigo && el("pre", { textContent: ex.codigo }),
+      corpo, verificar, painel);
+  };
+  proximo();
+}
+
+function fim(t, venceu) {
+  if (venceu) {
+    const hoje = diaLocal();
+    if (dados.dia !== hoje) { dados.seq = dados.dia === ontem() ? dados.seq + 1 : 1; dados.dia = hoje; }
+    dados.xp += dados.feitas[t.id] ? 5 : 30;
+    dados.feitas[t.id] = true;
+    salvar();
+  }
+  mostrar(el("div", { className: "fim" },
+    el("img", { src: "logo.svg", alt: "Tucano do Tucode" }),
+    el("h1", { textContent: venceu ? "Lição concluída!" : "Acabaram as vidas" }),
+    el("p", { textContent: venceu ? "Você completou a primeira lição de " + t.nome + "." : "Releia o capítulo e tente de novo." }),
+    el("button", { className: "principal", textContent: venceu ? "Escolher outra trilha" : "Rever o capítulo", onclick: venceu ? inicio : () => capitulo(t) })));
+}
+
+inicio();
+</script>
+</body>
+</html>
